@@ -46,7 +46,13 @@ export const AuthPage = () => {
   };
 
   const handleOAuth = async (provider: 'google' | 'github') => {
-    await supabase.auth.signInWithOAuth({ provider });
+    const options = provider === 'google' ? {
+      queryParams: {
+        prompt: 'select_account'
+      },
+      redirectTo: window.location.origin
+    } : { redirectTo: window.location.origin };
+    await supabase.auth.signInWithOAuth({ provider, options });
   };
 
   const containerVariants = {

@@ -74,7 +74,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     setLoading(true);
     setError(null);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider });
+      const options = provider === 'google' ? {
+        queryParams: {
+          prompt: 'select_account'
+        },
+        redirectTo: window.location.origin
+      } : { redirectTo: window.location.origin };
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options });
       if (error) throw error;
     } catch (err: any) {
       setError(err.message || `Failed to sign in with ${provider}`);
