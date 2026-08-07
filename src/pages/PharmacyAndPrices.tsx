@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { MapPin, Navigation, ShoppingBag, Loader2, Search, ExternalLink, Mic, MicOff } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -12,6 +12,14 @@ const customIcon = new L.Icon({
   popupAnchor: [1, -34],
 });
 
+const MapUpdater = ({ center }: { center: [number, number] }) => {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, 13);
+  }, [center, map]);
+  return null;
+};
+
 export const PharmacyAndPrices = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'online' | 'local'>('online');
@@ -22,7 +30,20 @@ export const PharmacyAndPrices = () => {
   const [localLoading, setLocalLoading] = useState(false);
   const [localPharmacies, setLocalPharmacies] = useState<any[] | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
+  const [userLocation, setUserLocation] = useState<[number, number]>([17.3850, 78.4867]);
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation([position.coords.latitude, position.coords.longitude]);
+        },
+        (error) => {
+          console.warn("Geolocation failed on mount, using fallback.", error.message);
+        }
+      );
+    }
+  }, []);
 
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
@@ -107,30 +128,24 @@ export const PharmacyAndPrices = () => {
   const fetchPharmaciesForLocation = async (latitude: number, longitude: number) => {
     setUserLocation([latitude, longitude]);
     try {
-      const query = `[out:json];node["amenity"="pharmacy"](around:5000, ${latitude}, ${longitude});out;`;
-      const res = await fetch('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        body: query
-      });
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=hospital+near+[${latitude},${longitude}]`);
       const data = await res.json();
-      if (data && data.elements) {
-        const pharmacies = data.elements.map((el: any) => ({
-          id: el.id,
-          name: el.tags?.name || 'Unknown Pharmacy',
-          address: el.tags?.['addr:street'] 
-            ? `${el.tags['addr:street']} ${el.tags['addr:housenumber'] || ''}`
-            : 'Address unavailable',
-          lat: el.lat,
-          lng: el.lon,
+      if (data && Array.isArray(data)) {
+        const pharmacies = data.map((el: any) => ({
+          id: el.place_id,
+          name: el.name || 'Unknown Hospital',
+          address: el.display_name || 'Address unavailable',
+          lat: parseFloat(el.lat),
+          lng: parseFloat(el.lon),
           rating: (Math.random() * 2 + 3).toFixed(1),
-          openNow: el.tags?.opening_hours ? 'Check Hours' : 'Open'
+          openNow: 'Open 24/7'
         }));
         setLocalPharmacies(pharmacies);
       } else {
-        setLocationError("Failed to fetch local pharmacies from Overpass.");
+        setLocationError("Failed to fetch local hospitals from Nominatim.");
       }
     } catch (err) {
-      setLocationError("Failed to fetch local pharmacies due to a network error.");
+      setLocationError("Failed to fetch local hospitals due to a network error.");
     } finally {
       setLocalLoading(false);
     }
@@ -152,9 +167,8 @@ export const PharmacyAndPrices = () => {
         fetchPharmaciesForLocation(position.coords.latitude, position.coords.longitude);
       },
       (error) => {
-        console.warn("Geolocation failed, using default location (New York).", error.message);
-        // Fallback to a default location (e.g., New York City)
-        fetchPharmaciesForLocation(40.7128, -74.0060);
+        console.warn("Geolocation failed, using fallback.", error.message);
+        fetchPharmaciesForLocation(userLocation[0], userLocation[1]);
       },
       { timeout: 10000 }
     );
@@ -172,7 +186,7 @@ export const PharmacyAndPrices = () => {
       <div>
         <h2 className="text-2xl font-bold tracking-tight text-[#023246]">Price Comparison & Local Availability</h2>
         <p className="text-slate-600 mt-1">
-          Find the best prices online or locate the nearest pharmacy with stock.
+          Find the best prices online or locate the nearest hospital.
         </p>
       </div>
 
@@ -236,7 +250,7 @@ export const PharmacyAndPrices = () => {
             }`}
           >
             <MapPin className="w-4 h-4" />
-            Nearby Pharmacies
+            Nearby Hospitals
           </button>
         </div>
 
@@ -305,7 +319,7 @@ export const PharmacyAndPrices = () => {
               ) : localLoading ? (
                 <div className="flex flex-col items-center justify-center h-64 space-y-4">
                   <Loader2 className="w-8 h-8 animate-spin text-[#287094]" />
-                  <p className="text-sm text-slate-600">Finding pharmacies near you using OpenStreetMap...</p>
+                  <p className="text-sm text-slate-600">Finding hospitals near you using OpenStreetMap...</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 h-[600px] lg:h-[500px]">
@@ -317,6 +331,7 @@ export const PharmacyAndPrices = () => {
                         zoom={13} 
                         style={{ height: '100%', width: '100%', zIndex: 0 }}
                       >
+                        <MapUpdater center={userLocation} />
                         <TileLayer
                           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -372,7 +387,7 @@ export const PharmacyAndPrices = () => {
                     ) : (
                       <div className="flex flex-col items-center justify-center h-full space-y-4 text-center">
                         <MapPin className="w-12 h-12 text-slate-600 opacity-20" />
-                        <p className="text-slate-600">No pharmacies found within 5km.</p>
+                        <p className="text-slate-600">No hospitals found within 5km.</p>
                       </div>
                     )}
                   </div>

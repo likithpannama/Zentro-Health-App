@@ -4,21 +4,23 @@ import {
   FileText, 
   TestTube, 
   Bell, 
-  DollarSign, 
   AlertTriangle, 
   MapPin, 
   Users, 
   Shield, 
-  LineChart 
+  LineChart,
+  Calendar,
+  Bot
 } from 'lucide-react';
 
 const modules = [
   { path: '/prescription-reader', icon: FileText, title: 'AI Prescription Reader', desc: 'Scan and digitize written prescriptions using OCR.' },
   { path: '/lab-explainer', icon: TestTube, title: 'Lab Report Explainer', desc: 'Understand your blood work and tests in plain English.' },
+  { path: '/chatbot', icon: Bot, title: 'Medical Assistant', desc: 'Chat with our AI for quick medical assistance.' },
   { path: '/reminders', icon: Bell, title: 'Medicine Reminders', desc: 'Never miss a dose with push notifications.' },
-  { path: '/prices', icon: DollarSign, title: 'Price Comparison', desc: 'Find the best generic alternatives and prices.' },
+  { path: '/appointments', icon: Calendar, title: 'Appointments', desc: 'Book and manage doctor visits.' },
+  { path: '/pharmacies', icon: MapPin, title: 'Hospitals & Prices', desc: 'Find hospitals and compare prices.' },
   { path: '/interactions', icon: AlertTriangle, title: 'Drug Interactions', desc: 'Check for adverse reactions between medications.' },
-  { path: '/nearby', icon: MapPin, title: 'Nearby Finder', desc: 'Locate pharmacies and hospitals near you.' },
   { path: '/family', icon: Users, title: 'Family Dashboard', desc: 'Track health metrics for dependents and family.' },
   { path: '/vault', icon: Shield, title: 'Secure Vault', desc: 'Safely store and manage medical records.' },
   { path: '/insights', icon: LineChart, title: 'Insights & Trends', desc: 'Visualize your health data over time.' },
