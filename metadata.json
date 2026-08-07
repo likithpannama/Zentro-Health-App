@@ -1,0 +1,6 @@
+{
+  "name": "Zentro",
+  "description": "A comprehensive medical application featuring prescription reading, lab explanations, medicine reminders, and local pharmacy finders.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
