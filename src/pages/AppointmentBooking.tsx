@@ -10,6 +10,9 @@ interface Doctor {
   hospital: string;
   fee: number;
   rating: number;
+  lat: number;
+  lng: number;
+  distance?: number;
 }
 
 interface Appointment {
@@ -24,11 +27,25 @@ interface Appointment {
 }
 
 const MOCK_DOCTORS: Doctor[] = [
-  { id: 'd1', name: 'Dr. Sarah Jenkins', specialty: 'Cardiologist', hospital: 'City General Hospital', fee: 1200, rating: 4.9 },
-  { id: 'd2', name: 'Dr. Ramesh Kumar', specialty: 'General Physician', hospital: 'Apollo Clinic', fee: 600, rating: 4.7 },
-  { id: 'd3', name: 'Dr. Emily Chen', specialty: 'Dermatologist', hospital: 'Skin Care Center', fee: 800, rating: 4.8 },
-  { id: 'd4', name: 'Dr. Michael Brown', specialty: 'Orthopedic', hospital: 'Bone & Joint Hospital', fee: 1500, rating: 4.6 },
+  { id: 'd1', name: 'Dr. Sarah Jenkins', specialty: 'Cardiologist', hospital: 'City General Hospital', fee: 1200, rating: 4.9, lat: 40.7128, lng: -74.0060 },
+  { id: 'd2', name: 'Dr. Ramesh Kumar', specialty: 'General Physician', hospital: 'Apollo Clinic', fee: 600, rating: 4.7, lat: 34.0522, lng: -118.2437 },
+  { id: 'd3', name: 'Dr. Emily Chen', specialty: 'Dermatologist', hospital: 'Skin Care Center', fee: 800, rating: 4.8, lat: 51.5074, lng: -0.1278 },
+  { id: 'd4', name: 'Dr. Michael Brown', specialty: 'Orthopedic', hospital: 'Bone & Joint Hospital', fee: 1500, rating: 4.6, lat: 28.6139, lng: 77.2090 },
 ];
+
+const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+  const R = 6371; // Radius of the earth in km
+  const dLat = (lat2 - lat1) * Math.PI / 180;  
+  const dLon = (lon2 - lon1) * Math.PI / 180; 
+  const a = 
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+    Math.sin(dLon/2) * Math.sin(dLon/2)
+    ; 
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
+  const d = R * c; 
+  return d;
+};
 
 export const AppointmentBooking = () => {
   const [activeTab, setActiveTab] = useState<'book' | 'my-appointments'>('book');
@@ -45,6 +62,31 @@ export const AppointmentBooking = () => {
   const [bookingLoading, setBookingLoading] = useState(false);
 
   const supabase = createSupabaseBrowserClient();
+
+  const [sortedDoctors, setSortedDoctors] = useState<Doctor[]>(MOCK_DOCTORS);
+  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
+
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          setUserLocation({ lat, lng });
+          
+          const doctorsWithDistance = MOCK_DOCTORS.map(doc => ({
+            ...doc,
+            distance: calculateDistance(lat, lng, doc.lat, doc.lng)
+          })).sort((a, b) => (a.distance || 0) - (b.distance || 0));
+          
+          setSortedDoctors(doctorsWithDistance);
+        },
+        (error) => {
+          console.warn("Geolocation failed", error);
+        }
+      );
+    }
+  }, []);
 
   const fetchAppointments = async (userId: string) => {
     const { data, error } = await supabase
@@ -70,11 +112,22 @@ export const AppointmentBooking = () => {
 
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !selectedDoctor) return;
+    if (!selectedDoctor) return;
 
     setBookingLoading(true);
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { user: supabaseUser } } = await supabase.auth.getUser();
+    const activeUserId = supabaseUser?.id || session?.user?.id || user?.id;
+
+    if (!activeUserId) {
+      alert("Please sign in to book an appointment.");
+      setBookingLoading(false);
+      return;
+    }
+
     const { error } = await supabase.from('appointments').insert({
-      user_id: user.id,
+      user_id: activeUserId,
       doctor_name: selectedDoctor.name,
       hospital_name: selectedDoctor.hospital,
       appointment_date: date,
@@ -90,10 +143,11 @@ export const AppointmentBooking = () => {
       setTime('');
       setVisitType('First Consultation');
       setPaymentMethod('Pay Online (UPI / Card)');
-      await fetchAppointments(user.id);
+      await fetchAppointments(activeUserId);
       setActiveTab('my-appointments');
     } else {
       console.error('Error booking appointment:', error);
+      alert('Failed to book appointment. Please try again.');
     }
     setBookingLoading(false);
   };
@@ -151,27 +205,40 @@ export const AppointmentBooking = () => {
       </div>
 
       {activeTab === 'book' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {MOCK_DOCTORS.map((doctor) => (
-            <div key={doctor.id} className="bg-white dark:bg-white rounded-2xl border border-[#D4D4CE] dark:border-[#D4D4CE] p-5 shadow-lg hover:border-[#287094]/50 transition-all duration-300 hover:scale-[1.02]">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="font-bold text-lg text-[#023246] dark:text-[#023246]">{doctor.name}</h3>
-                  <p className="text-[#287094] dark:text-[#287094] text-sm font-medium">{doctor.specialty}</p>
+        <div className="space-y-6">
+          {userLocation && (
+            <div className="bg-blue-50 dark:bg-blue-900/20 text-[#287094] px-4 py-3 rounded-lg flex items-center gap-2 text-sm font-medium border border-blue-100 dark:border-blue-800">
+              <MapPin className="w-4 h-4" />
+              Showing doctors sorted by proximity to your current location
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {sortedDoctors.map((doctor) => (
+              <div key={doctor.id} className="bg-white dark:bg-white rounded-2xl border border-[#D4D4CE] dark:border-[#D4D4CE] p-5 shadow-lg hover:border-[#287094]/50 transition-all duration-300 hover:scale-[1.02]">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h3 className="font-bold text-lg text-[#023246] dark:text-[#023246]">{doctor.name}</h3>
+                    <p className="text-[#287094] dark:text-[#287094] text-sm font-medium">{doctor.specialty}</p>
+                  </div>
+                  <div className="flex items-center gap-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-500 px-2 py-1 rounded-lg text-sm font-bold">
+                    <Star className="w-3.5 h-3.5 fill-current" /> {doctor.rating}
+                  </div>
                 </div>
-                <div className="flex items-center gap-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-500 px-2 py-1 rounded-lg text-sm font-bold">
-                  <Star className="w-3.5 h-3.5 fill-current" /> {doctor.rating}
+                
+                <div className="space-y-2 mb-6">
+                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-600">
+                    <MapPin className="w-4 h-4 shrink-0" /> 
+                    <span className="truncate">{doctor.hospital}</span>
+                    {doctor.distance !== undefined && (
+                      <span className="text-xs font-semibold bg-[#F6F6F6] px-2 py-0.5 rounded-full ml-auto text-[#023246] whitespace-nowrap">
+                        {doctor.distance.toFixed(1)} km
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-600">
+                    <CreditCard className="w-4 h-4" /> ₹{doctor.fee} Consultation Fee
+                  </div>
                 </div>
-              </div>
-              
-              <div className="space-y-2 mb-6">
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-600">
-                  <MapPin className="w-4 h-4" /> {doctor.hospital}
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-600">
-                  <CreditCard className="w-4 h-4" /> ₹{doctor.fee} Consultation Fee
-                </div>
-              </div>
 
               <button
                 onClick={() => setSelectedDoctor(doctor)}
@@ -181,6 +248,7 @@ export const AppointmentBooking = () => {
               </button>
             </div>
           ))}
+        </div>
         </div>
       )}
 
