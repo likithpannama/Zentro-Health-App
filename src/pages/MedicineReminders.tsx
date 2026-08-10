@@ -61,12 +61,22 @@ export const MedicineReminders = () => {
 
   const handleAddReminder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!medicineName || !time || !user) return;
+    if (!medicineName || !time) return;
     
     setSubmitting(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      const activeUserId = authUser?.id || session?.user?.id || user?.id;
+
+      if (!activeUserId) {
+        alert("Session expired. Please sign in again.");
+        setSubmitting(false);
+        return;
+      }
+
       const { data, error } = await supabase.from('reminders').insert({
-        user_id: user.id,
+        user_id: activeUserId,
         medicine_name: medicineName,
         dosage,
         reminder_time: time,

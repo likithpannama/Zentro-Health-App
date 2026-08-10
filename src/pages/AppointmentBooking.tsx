@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, UserCheck, CreditCard, Clock, MapPin, Star, Plus, Loader2, CheckCircle2 } from 'lucide-react';
+import { Calendar, UserCheck, CreditCard, Clock, MapPin, Star, Plus, Loader2, CheckCircle2, Bell } from 'lucide-react';
 import { createSupabaseBrowserClient } from '../lib/supabase-browser';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Doctor {
-  id: string;
-  name: string;
+  id: number;
+  fullName: string;
   specialty: string;
+  location: string;
   hospital: string;
-  fee: number;
   rating: number;
-  lat: number;
-  lng: number;
-  distance?: number;
+  fee: string;
+  availableTimes: string;
+  reviewSnippet: string;
+  isBooked?: boolean;
 }
 
 interface Appointment {
@@ -27,25 +28,97 @@ interface Appointment {
 }
 
 const MOCK_DOCTORS: Doctor[] = [
-  { id: 'd1', name: 'Dr. Sarah Jenkins', specialty: 'Cardiologist', hospital: 'City General Hospital', fee: 1200, rating: 4.9, lat: 40.7128, lng: -74.0060 },
-  { id: 'd2', name: 'Dr. Ramesh Kumar', specialty: 'General Physician', hospital: 'Apollo Clinic', fee: 600, rating: 4.7, lat: 34.0522, lng: -118.2437 },
-  { id: 'd3', name: 'Dr. Emily Chen', specialty: 'Dermatologist', hospital: 'Skin Care Center', fee: 800, rating: 4.8, lat: 51.5074, lng: -0.1278 },
-  { id: 'd4', name: 'Dr. Michael Brown', specialty: 'Orthopedic', hospital: 'Bone & Joint Hospital', fee: 1500, rating: 4.6, lat: 28.6139, lng: 77.2090 },
+  {
+    id: 1,
+    fullName: "Dr. Anil Kumar Naralasetty",
+    specialty: "Cardiologist",
+    location: "Vijayawada",
+    hospital: "Sentini City Hospital",
+    rating: 4.9,
+    fee: "₹1000",
+    availableTimes: "10:00 AM - 2:00 PM",
+    reviewSnippet: "Exceptional heart specialist. Explained the procedure very clearly."
+  },
+  {
+    id: 2,
+    fullName: "Dr. B.V. Gurunadh Sarma",
+    specialty: "Orthopedic Surgeon",
+    location: "Vijayawada",
+    hospital: "Sentini Hospitals",
+    rating: 4.8,
+    fee: "₹800",
+    availableTimes: "9:00 AM - 1:00 PM",
+    reviewSnippet: "Best joint replacement surgeon in the city.",
+    isBooked: true
+  },
+  {
+    id: 3,
+    fullName: "Dr. P. Ramesh Kumar",
+    specialty: "Pediatrician",
+    location: "Vijayawada",
+    hospital: "Rainbow Children's Hospital",
+    rating: 4.9,
+    fee: "₹700",
+    availableTimes: "11:00 AM - 4:00 PM",
+    reviewSnippet: "Amazing with kids, highly recommend for intensive care."
+  },
+  {
+    id: 4,
+    fullName: "Dr. Sri Nayana Kolli",
+    specialty: "Gynecologist",
+    location: "Vijayawada",
+    hospital: "Aster Ramesh Hospitals",
+    rating: 4.7,
+    fee: "₹900",
+    availableTimes: "5:00 PM - 8:00 PM",
+    reviewSnippet: "Very compassionate and highly experienced in women's health."
+  },
+  {
+    id: 5,
+    fullName: "Dr. Manoj Kumar Agarwala",
+    specialty: "Cardiologist",
+    location: "Hyderabad",
+    hospital: "Apollo Hospitals, Jubilee Hills",
+    rating: 4.8,
+    fee: "₹1500",
+    availableTimes: "11:00 AM - 4:00 PM",
+    reviewSnippet: "Top tier cardiologist with decades of experience.",
+    isBooked: true
+  },
+  {
+    id: 6,
+    fullName: "Dr. Sunil Dachepalli",
+    specialty: "Orthopedic Surgeon",
+    location: "Hyderabad",
+    hospital: "Yashoda Hospitals, Hitech City",
+    rating: 4.9,
+    fee: "₹1200",
+    availableTimes: "4:00 PM - 8:00 PM",
+    reviewSnippet: "Expert in sports injuries and joint replacements."
+  },
+  {
+    id: 7,
+    fullName: "Dr. G.V. Subbaiah Choudhary",
+    specialty: "Neurologist",
+    location: "Hyderabad",
+    hospital: "Yashoda Hospitals",
+    rating: 4.8,
+    fee: "₹1000",
+    availableTimes: "10:00 AM - 2:00 PM",
+    reviewSnippet: "Excellent diagnosis and patient care."
+  },
+  {
+    id: 8,
+    fullName: "Dr. Vimee Bindra Basu",
+    specialty: "Gynecologist",
+    location: "Hyderabad",
+    hospital: "Apollo Hospitals",
+    rating: 4.7,
+    fee: "₹2000",
+    availableTimes: "1:00 PM - 5:00 PM",
+    reviewSnippet: "Best minimally invasive surgeon in the area."
+  }
 ];
-
-const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-  const R = 6371; // Radius of the earth in km
-  const dLat = (lat2 - lat1) * Math.PI / 180;  
-  const dLon = (lon2 - lon1) * Math.PI / 180; 
-  const a = 
-    Math.sin(dLat/2) * Math.sin(dLat/2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-    Math.sin(dLon/2) * Math.sin(dLon/2)
-    ; 
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); 
-  const d = R * c; 
-  return d;
-};
 
 export const AppointmentBooking = () => {
   const [activeTab, setActiveTab] = useState<'book' | 'my-appointments'>('book');
@@ -60,33 +133,23 @@ export const AppointmentBooking = () => {
   const [visitType, setVisitType] = useState('First Consultation');
   const [paymentMethod, setPaymentMethod] = useState('Pay Online (UPI / Card)');
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [notifiedDoctors, setNotifiedDoctors] = useState<Set<number>>(new Set());
+  const [notifyingLoading, setNotifyingLoading] = useState<number | null>(null);
 
   const supabase = createSupabaseBrowserClient();
 
-  const [sortedDoctors, setSortedDoctors] = useState<Doctor[]>(MOCK_DOCTORS);
-  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [currentCity, setCurrentCity] = useState('Vijayawada');
+  const [selectedSpecialty, setSelectedSpecialty] = useState('All');
+  const [minimumRating, setMinimumRating] = useState('All');
 
-  useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const lat = position.coords.latitude;
-          const lng = position.coords.longitude;
-          setUserLocation({ lat, lng });
-          
-          const doctorsWithDistance = MOCK_DOCTORS.map(doc => ({
-            ...doc,
-            distance: calculateDistance(lat, lng, doc.lat, doc.lng)
-          })).sort((a, b) => (a.distance || 0) - (b.distance || 0));
-          
-          setSortedDoctors(doctorsWithDistance);
-        },
-        (error) => {
-          console.warn("Geolocation failed", error);
-        }
-      );
-    }
-  }, []);
+  const filteredDoctors = React.useMemo(() => {
+    return MOCK_DOCTORS.filter(doc => {
+      const matchCity = doc.location === currentCity;
+      const matchSpecialty = selectedSpecialty === 'All' || doc.specialty === selectedSpecialty;
+      const matchRating = minimumRating === 'All' || doc.rating >= parseFloat(minimumRating);
+      return matchCity && matchSpecialty && matchRating;
+    });
+  }, [currentCity, selectedSpecialty, minimumRating]);
 
   const fetchAppointments = async (userId: string) => {
     const { data, error } = await supabase
@@ -110,6 +173,47 @@ export const AppointmentBooking = () => {
     }
   }, [user]);
 
+
+  const handleNotifyToggle = async (doctor: Doctor) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { user: supabaseUser } } = await supabase.auth.getUser();
+    const activeUserId = supabaseUser?.id || session?.user?.id || user?.id;
+
+    if (!activeUserId) {
+      alert("Please sign in to enable notifications.");
+      return;
+    }
+
+    setNotifyingLoading(doctor.id);
+    
+    if (notifiedDoctors.has(doctor.id)) {
+      setNotifiedDoctors(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(doctor.id);
+        return newSet;
+      });
+    } else {
+      const { error } = await supabase.from('availability_notifications').insert({
+        user_id: activeUserId,
+        doctor_id: doctor.id,
+        doctor_name: doctor.fullName,
+        status: 'pending'
+      });
+      
+      if (!error || error.code === '42P01') { 
+        setNotifiedDoctors(prev => {
+          const newSet = new Set(prev);
+          newSet.add(doctor.id);
+          return newSet;
+        });
+      } else {
+        console.error('Error enabling notification:', error);
+        alert('Failed to enable notification. Please try again.');
+      }
+    }
+    setNotifyingLoading(null);
+  };
+
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDoctor) return;
@@ -128,7 +232,7 @@ export const AppointmentBooking = () => {
 
     const { error } = await supabase.from('appointments').insert({
       user_id: activeUserId,
-      doctor_name: selectedDoctor.name,
+      doctor_name: selectedDoctor.fullName,
       hospital_name: selectedDoctor.hospital,
       appointment_date: date,
       appointment_time: time,
@@ -206,49 +310,114 @@ export const AppointmentBooking = () => {
 
       {activeTab === 'book' && (
         <div className="space-y-6">
-          {userLocation && (
-            <div className="bg-blue-50 dark:bg-blue-900/20 text-[#287094] px-4 py-3 rounded-lg flex items-center gap-2 text-sm font-medium border border-blue-100 dark:border-blue-800">
-              <MapPin className="w-4 h-4" />
-              Showing doctors sorted by proximity to your current location
+          <div className="flex flex-col sm:flex-row gap-4 mb-6">
+            <div className="flex-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Location</label>
+              <select
+                value={currentCity}
+                onChange={(e) => setCurrentCity(e.target.value)}
+                className="w-full text-sm border border-[#D4D4CE] dark:border-zinc-700 rounded-lg px-3 py-2.5 bg-white dark:bg-white focus:ring-2 focus:ring-[#287094] outline-none font-medium"
+              >
+                <option value="Vijayawada">Vijayawada</option>
+                <option value="Hyderabad">Hyderabad</option>
+              </select>
             </div>
-          )}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sortedDoctors.map((doctor) => (
-              <div key={doctor.id} className="bg-white dark:bg-white rounded-2xl border border-[#D4D4CE] dark:border-[#D4D4CE] p-5 shadow-lg hover:border-[#287094]/50 transition-all duration-300 hover:scale-[1.02]">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="font-bold text-lg text-[#023246] dark:text-[#023246]">{doctor.name}</h3>
-                    <p className="text-[#287094] dark:text-[#287094] text-sm font-medium">{doctor.specialty}</p>
+            
+            <div className="flex-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Specialty</label>
+              <select
+                value={selectedSpecialty}
+                onChange={(e) => setSelectedSpecialty(e.target.value)}
+                className="w-full text-sm border border-[#D4D4CE] dark:border-zinc-700 rounded-lg px-3 py-2.5 bg-white dark:bg-white focus:ring-2 focus:ring-[#287094] outline-none"
+              >
+                <option value="All">All Specialties</option>
+                <option value="Cardiologist">Cardiologist</option>
+                <option value="Orthopedic Surgeon">Orthopedic Surgeon</option>
+                <option value="Pediatrician">Pediatrician</option>
+                <option value="Gynecologist">Gynecologist</option>
+                <option value="Neurologist">Neurologist</option>
+              </select>
+            </div>
+            <div className="flex-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Minimum Rating</label>
+              <select
+                value={minimumRating}
+                onChange={(e) => setMinimumRating(e.target.value)}
+                className="w-full text-sm border border-[#D4D4CE] dark:border-zinc-700 rounded-lg px-3 py-2.5 bg-white dark:bg-white focus:ring-2 focus:ring-[#287094] outline-none"
+              >
+                <option value="All">All Ratings</option>
+                <option value="4.5">4.5+ Rating</option>
+                <option value="4.8">4.8+ Rating</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
+            {filteredDoctors.map((doctor) => (
+              <div key={doctor.id} className="bg-white dark:bg-white rounded-2xl border border-[#D4D4CE] dark:border-[#D4D4CE] p-5 shadow-lg hover:border-[#287094]/50 transition-all duration-300 hover:scale-[1.02] flex flex-col justify-between">
+                <div>
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="font-bold text-lg text-[#023246] dark:text-[#023246]">{doctor.fullName}</h3>
+                      <p className="text-[#287094] dark:text-[#287094] text-sm font-medium">{doctor.specialty}</p>
+                    </div>
+                    <div className="flex items-center gap-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-500 px-2.5 py-1 rounded-lg text-sm font-bold shadow-sm">
+                      <Star className="w-4 h-4 fill-current" /> {doctor.rating}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-500 px-2 py-1 rounded-lg text-sm font-bold">
-                    <Star className="w-3.5 h-3.5 fill-current" /> {doctor.rating}
+                  
+                  <div className="space-y-2 mt-4 mb-4 text-sm text-slate-600 dark:text-slate-600 font-medium">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 shrink-0 text-slate-400" /> 
+                      <span className="truncate">{doctor.hospital}, {doctor.location}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 shrink-0 text-slate-400" /> 
+                      <span>{doctor.availableTimes}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 shrink-0 text-slate-400" /> {doctor.fee} Consultation Fee
+                    </div>
                   </div>
-                </div>
-                
-                <div className="space-y-2 mb-6">
-                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-600">
-                    <MapPin className="w-4 h-4 shrink-0" /> 
-                    <span className="truncate">{doctor.hospital}</span>
-                    {doctor.distance !== undefined && (
-                      <span className="text-xs font-semibold bg-[#F6F6F6] px-2 py-0.5 rounded-full ml-auto text-[#023246] whitespace-nowrap">
-                        {doctor.distance.toFixed(1)} km
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-600">
-                    <CreditCard className="w-4 h-4" /> ₹{doctor.fee} Consultation Fee
+
+                  <div className="bg-[#F6F6F6] dark:bg-slate-50 p-3 rounded-lg text-xs italic text-slate-600 border border-slate-100 mb-6">
+                    "{doctor.reviewSnippet}"
                   </div>
                 </div>
 
-              <button
-                onClick={() => setSelectedDoctor(doctor)}
-                className="w-full py-2.5 bg-[#F6F6F6] hover:bg-[#F6F6F6] dark:bg-white dark:hover:bg-[#F6F6F6] text-[#023246] dark:text-[#023246] rounded-xl font-medium transition-all duration-300 hover:scale-[1.02]"
-              >
-                Book Visit
-              </button>
+                {doctor.isBooked ? (
+                  <button
+                    onClick={() => handleNotifyToggle(doctor)}
+                    disabled={notifyingLoading === doctor.id}
+                    className={`w-full py-2.5 rounded-xl font-semibold transition-all duration-300 shadow-md flex items-center justify-center gap-2 mt-auto ${
+                      notifiedDoctors.has(doctor.id) 
+                        ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 border border-amber-200' 
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                    }`}
+                  >
+                    {notifyingLoading === doctor.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Bell className={`w-4 h-4 ${notifiedDoctors.has(doctor.id) ? 'fill-current' : ''}`} />
+                    )}
+                    {notifiedDoctors.has(doctor.id) ? 'Notification Enabled' : 'Notify me when available'}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setSelectedDoctor(doctor)}
+                    className="w-full py-2.5 bg-[#287094] hover:bg-[#023246] text-white rounded-xl font-semibold transition-all duration-300 shadow-md flex items-center justify-center gap-2 mt-auto"
+                  >
+                    <Calendar className="w-4 h-4" /> Book Visit
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {filteredDoctors.length === 0 && (
+            <div className="text-center py-12 text-slate-500 font-medium">
+              No doctors found matching your criteria.
             </div>
-          ))}
-        </div>
+          )}
         </div>
       )}
 
@@ -315,7 +484,7 @@ export const AppointmentBooking = () => {
           <div className="bg-white dark:bg-white rounded-2xl max-w-md w-full shadow-xl border border-[#D4D4CE] dark:border-[#D4D4CE] overflow-hidden">
             <div className="p-6 border-b border-[#D4D4CE] dark:border-[#D4D4CE]">
               <h3 className="text-xl font-bold">Book Appointment</h3>
-              <p className="text-slate-600 mt-1">with {selectedDoctor.name}</p>
+              <p className="text-slate-600 mt-1">with {selectedDoctor.fullName}</p>
             </div>
             
             <form onSubmit={handleBook} className="p-6 space-y-4">

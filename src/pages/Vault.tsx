@@ -63,14 +63,17 @@ export const Vault = () => {
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      const activeUserId = authUser?.id || session?.user?.id || user?.id;
+
+      if (!activeUserId) {
         alert("Session expired. Please sign in again.");
         setIsUploading(false);
         return;
       }
 
       const fileName = `${Date.now()}_${selectedFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')}`;
-      const filePath = `${session.user.id}/${fileName}`;
+      const filePath = `${activeUserId}/${fileName}`;
 
       // 1. Upload file to Supabase Storage bucket 'medical_vault'
       const { error: uploadError } = await supabase.storage
@@ -81,7 +84,7 @@ export const Vault = () => {
 
       // 2. Save metadata to 'vault_records' table
       const { data: dbData, error: dbError } = await supabase.from('vault_records').insert({
-        user_id: session.user.id,
+        user_id: activeUserId,
         file_name: selectedFile.name,
         file_path: filePath,
         file_type: selectedFile.type,
@@ -96,7 +99,7 @@ export const Vault = () => {
       if (dbData) {
         setRecords(prev => [dbData, ...prev]);
       } else {
-        await fetchRecords(session.user.id);
+        await fetchRecords(activeUserId);
       }
       
     } catch (error) {

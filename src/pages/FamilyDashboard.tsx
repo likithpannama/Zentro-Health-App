@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 interface FamilyMember {
   id: string;
-  full_name: string;
+  name: string;
   relationship: string;
   age: number;
   blood_group: string;
@@ -70,8 +70,8 @@ export const FamilyDashboard = () => {
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const { data: { user } } = await supabase.auth.getUser();
-      const activeUserId = user?.id || session?.user?.id;
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      const activeUserId = authUser?.id || session?.user?.id || user?.id;
       
       if (!activeUserId) {
         setError('Session expired. Please sign in again.');
@@ -82,7 +82,7 @@ export const FamilyDashboard = () => {
       const { data, error: insertError } = await supabase.from('family_members').insert([
         {
           user_id: activeUserId,
-          full_name: fullName,
+          name: fullName,
           relationship: relationship,
           age: Number(age),
           blood_group: bloodGroup,
@@ -179,7 +179,7 @@ export const FamilyDashboard = () => {
             <div key={member.id} className="bg-white dark:bg-white rounded-2xl border border-[#D4D4CE] dark:border-[#D4D4CE] p-6 shadow-lg hover:border-[#287094]/50 transition-all duration-300 hover:scale-[1.02] flex flex-col">
               <div className="flex justify-between items-start mb-4">
                 <div>
-                  <h3 className="font-bold text-xl text-[#023246] dark:text-[#023246]">{member.full_name}</h3>
+                  <h3 className="font-bold text-xl text-[#023246] dark:text-[#023246]">{member.name}</h3>
                   <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-[#F6F6F6] dark:bg-[#F6F6F6] text-slate-600 dark:text-[#023246] text-xs font-medium border border-[#D4D4CE] dark:border-zinc-700">
                     {member.relationship}
                   </span>
