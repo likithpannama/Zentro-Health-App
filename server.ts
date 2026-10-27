@@ -94,7 +94,7 @@ app.post("/api/vision/read-prescription", async (req, res) => {
       });
     } catch (geminiError: any) {
       console.error("Gemini API Error:", geminiError);
-      return res.status(500).json({ success: false, error: `Gemini API Error: ${geminiError.message}` });
+      return res.status(500).json({ success: false, error: "Gemini API Error" });
     }
 
     let jsonString = response.text || "[]";
@@ -105,7 +105,8 @@ app.post("/api/vision/read-prescription", async (req, res) => {
 
     res.json({ success: true, medicines: parsed });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -139,7 +140,8 @@ app.post("/api/prescriptions/save", async (req, res) => {
 
     res.json({ success: true });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -194,7 +196,8 @@ app.post("/api/ai/explain-report", async (req, res) => {
     const parsed = JSON.parse(jsonString);
     res.json({ success: true, data: parsed });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -228,7 +231,8 @@ app.post("/api/medical-records/save", async (req, res) => {
 
     res.json({ success: true });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -252,7 +256,8 @@ app.get("/api/reminders", async (req, res) => {
     if (error) throw error;
     res.json({ success: true, data });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -284,7 +289,8 @@ app.post("/api/reminders", async (req, res) => {
     if (error) throw error;
     res.json({ success: true, data });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -310,7 +316,8 @@ app.patch("/api/reminders/:id/take", async (req, res) => {
     if (error) throw error;
     res.json({ success: true });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 
@@ -335,7 +342,8 @@ app.delete("/api/reminders/:id", async (req, res) => {
     if (error) throw error;
     res.json({ success: true });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error("Internal Server Error:", error);
+    res.status(500).json({ success: false, error: "An internal server error occurred" });
   }
 });
 app.post("/api/check-interactions", async (req, res) => {
